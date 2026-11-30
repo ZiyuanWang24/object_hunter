@@ -129,6 +129,37 @@ The interactive lab uses MuJoCo's rendered scene and simulator geometry as the d
 
 The run generates `assets/mujoco_scene.mp4`, `assets/mujoco_ground_truth.jsonl`, `assets/mujoco_tabletop.xml`, and `outputs/mujoco_dashboard.mp4`. The validated run processed 480 virtual-camera frames at 30 FPS, preserved persistent ID 1, and recorded one successful re-identification after occlusion. This mode validates spatial memory and tracking; it does not measure YOLO/DINO detection accuracy. To experiment with the neural detector on the rendered video, use `scripts/run_gpu.ps1 --source assets/mujoco_scene.mp4 --device cuda`, but treat that as a separate detector experiment.
 
+## iPad remote development and testing
+
+The Windows PC remains the host for MuJoCo, the webcam, and the neural models. The iPad can control it in two layers:
+
+1. For terminal/Codex access, enable Windows OpenSSH and connect from an iPad SSH client such as Termius or Blink Shell.
+2. For the native MuJoCo dashboard, use Windows App/Microsoft Remote Desktop on Windows Pro/Enterprise, or RustDesk/Chrome Remote Desktop on Windows Home.
+
+For secure access outside the home network, install Tailscale on both devices and use the PC's `100.x.y.z` Tailscale address. Do not expose SSH or the dashboard directly to the public internet.
+
+Run `scripts/setup_windows_remote.ps1` once from an Administrator PowerShell window on the Windows PC:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup_windows_remote.ps1
+```
+
+Then connect from the iPad:
+
+```bash
+ssh <windows-username>@<pc-tailscale-ip>
+```
+
+From that terminal:
+
+```powershell
+cd C:\AI_APP\object_hunter
+codex
+powershell -ExecutionPolicy Bypass -File scripts/run_mujoco.ps1 -Mode room-ui
+```
+
+The current dashboard is a native Windows UI, so remote desktop is required for its 3-D rendering and mouse dragging. A browser-native iPad dashboard is a planned extension.
+
 To create the self-contained architecture/validation explainer video included in the local `outputs/` folder:
 
 ```powershell
