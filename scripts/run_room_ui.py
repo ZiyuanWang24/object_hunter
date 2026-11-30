@@ -20,6 +20,33 @@ from objecthunter.types import Detection, Lifecycle
 from living_room import ROOM_EMBEDDINGS, ROOM_TARGETS, ROOM_XML
 
 
+def _pixel_to_table(scene: mujoco.MjvScene, pixel_x: float, pixel_y: float, width: int, height: int, table_z: float = 0.755) -> np.ndarray | None:
+    """Cast a rendered pixel onto the tabletop plane using MuJoCo's camera."""
+    if width <= 0 or height <= 0:
+        return None
+    camera = scene.camera[0]
+    rel_x = float(np.clip(pixel_x / width, 0.0, 1.0))
+    rel_y = 1.0 - float(np.clip(pixel_y / height, 0.0, 1.0))
+    vertical_half = 0.5 * (camera.frustum_top - camera.frustum_bottom)
+    horizontal_half = vertical_half * (width / height)
+    right = np.cross(camera.forward, camera.up)
+    right_norm = np.linalg.norm(right)
+    if right_norm < 1e-8:
+        return None
+    right /= right_norm
+    direction = (
+        camera.forward * camera.frustum_near
+        + right * ((2.0 * rel_x - 1.0) * horizontal_half)
+        + camera.up * ((2.0 * rel_y - 1.0) * vertical_half)
+    )
+    if abs(direction[2]) < 1e-8:
+        return None
+    distance = (table_z - camera.pos[2]) / direction[2]
+    if distance <= 0.0:
+        return None
+    return camera.pos + distance * direction
+
+
 class LivingRoomLab:
     def __init__(self) -> None:
         self.root = tk.Tk()
@@ -45,6 +72,8 @@ class LivingRoomLab:
         self.image_label = None
         self.last_frame_data = None
         self.resize_pending = True
+        self.display_size = (960, 540)
+        self.dragging = False
         self._build_layout()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(50, self._refresh)
@@ -100,6 +129,9 @@ class LivingRoomLab:
         self.image_label = tk.Label(left, bg="#030712")
         self.image_label.pack(fill="both", expand=True)
         self.image_label.bind("<Configure>", self._on_image_configure)
+        self.image_label.bind("<ButtonPress-1>", self._on_mouse_down)
+        self.image_label.bind("<B1-Motion>", self._on_mouse_drag)
+        self.image_label.bind("<ButtonRelease-1>", self._on_mouse_up)
 
         right = tk.Frame(body, bg="#1f2937", width=360, padx=14, pady=14)
         right.pack(side="right", fill="y", padx=(14, 0))
@@ -160,6 +192,7 @@ class LivingRoomLab:
             hidden = False
             object_xy = ROOM_TARGETS[target].copy()
             initial_xy = ROOM_TARGETS[target].copy()
+            drag_active = False
             last_wall = time.perf_counter()
             fps = 0.0
             self._put_status(f"Room camera tracking {target}")
@@ -167,6 +200,18 @@ class LivingRoomLab:
                 try:
                     while True:
                         command = self.commands.get_nowait()
+                        if isinstance(command, tuple):
+                            action, pixel_x, pixel_y = command
+                            if action == "drag_start":
+                                point = _pixel_to_table(renderer.scene, pixel_x, pixel_y, 960, 540)
+                                drag_active = point is not None and np.linalg.norm(point[:2] - object_xy) <= 0.42
+                            elif action == "drag_move" and drag_active:
+                                point = _pixel_to_table(renderer.scene, pixel_x, pixel_y, 960, 540)
+                                if point is not None:
+                                    object_xy[:] = point[:2]
+                            elif action == "drag_end":
+                                drag_active = False
+                            continue
                         if command == "orbit_left": camera.azimuth -= 12.0
                         elif command == "orbit_right": camera.azimuth += 12.0
                         elif command == "zoom_in": camera.distance = max(2.5, camera.distance - 0.25)
@@ -185,6 +230,7 @@ class LivingRoomLab:
                             tracker.memory.reset(); tracker.filters.clear(); tracker.last_timestamp = None; target_id = None; hidden = False
                             camera.azimuth = 90.0; camera.elevation = -20.0; camera.distance = 5.5; camera.lookat[:] = [0.0, 1.5, 1.0]
                             object_xy = initial_xy.copy()
+                            drag_active = False
                 except queue.Empty:
                     pass
 
@@ -216,6 +262,7 @@ class LivingRoomLab:
                 last_wall = now
                 cv2.putText(frame, "LIVING ROOM | MOVABLE CAMERA", (18, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (235, 242, 250), 2, cv2.LINE_AA)
                 cv2.putText(frame, "MuJoCo room geometry -> ObjectHunter tracker", (18, 58), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (175, 200, 220), 1, cv2.LINE_AA)
+                cv2.putText(frame, "Mouse drag target | X/Y buttons move precisely", (18, 114), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 210, 100), 1, cv2.LINE_AA)
                 if record is not None:
                     pos = record.last_reliable_position if record.lifecycle == Lifecycle.DORMANT and record.last_reliable_position is not None else record.position
                     cv2.putText(frame, f"TARGET {target}  #{record.object_id}  ({pos[0]:.2f}, {pos[1]:.2f}) m", (18, 88), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (100, 245, 130), 2, cv2.LINE_AA)
@@ -239,6 +286,43 @@ class LivingRoomLab:
         """Request a redraw using the panel's current size after a resize."""
         self.resize_pending = True
 
+    def _image_event_pixel(self, event) -> tuple[float, float]:
+        """Convert a Tk image-panel coordinate to the fixed renderer coordinate."""
+        display_w, display_h = self.display_size
+        panel_w = max(self.image_label.winfo_width(), display_w)
+        panel_h = max(self.image_label.winfo_height(), display_h)
+        offset_x = max(0.0, (panel_w - display_w) / 2.0)
+        offset_y = max(0.0, (panel_h - display_h) / 2.0)
+        return (
+            (float(event.x) - offset_x) * 960.0 / display_w,
+            (float(event.y) - offset_y) * 540.0 / display_h,
+        )
+
+    def _on_mouse_down(self, event) -> None:
+        if not self.worker or not self.worker.is_alive():
+            return
+        self.dragging = True
+        pixel = self._image_event_pixel(event)
+        self.commands.put(("drag_start", *pixel))
+        self.last_command = "Drag target on tabletop"
+        self.status_var.set("Drag target on tabletop")
+
+    def _on_mouse_drag(self, event) -> None:
+        if not self.dragging or not self.worker or not self.worker.is_alive():
+            return
+        pixel = self._image_event_pixel(event)
+        self.commands.put(("drag_move", *pixel))
+
+    def _on_mouse_up(self, event) -> None:
+        if not self.dragging:
+            return
+        self.dragging = False
+        if self.worker and self.worker.is_alive():
+            pixel = self._image_event_pixel(event)
+            self.commands.put(("drag_end", *pixel))
+        self.last_command = "Target drag complete"
+        self.status_var.set("Target drag complete")
+
     def _fit_frame_to_panel(self, frame: np.ndarray) -> tuple[int, int]:
         """Return a 16:9 display size that fits the live Tk image panel."""
         frame_h, frame_w = frame.shape[:2]
@@ -260,6 +344,7 @@ class LivingRoomLab:
         if self.last_frame_data is not None and (received or self.resize_pending):
             frame, record, tracker, fps, latency = self.last_frame_data
             display_size = self._fit_frame_to_panel(frame)
+            self.display_size = display_size
             view = cv2.resize(frame, display_size, interpolation=cv2.INTER_AREA)
             image = cv2.cvtColor(view, cv2.COLOR_BGR2RGB)
             self.image = ImageTk.PhotoImage(Image.fromarray(image))
