@@ -78,8 +78,8 @@ class LivingRoomLab:
             tk.Button(controls, text=label, command=command, bg=color, fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=2)
         tk.Label(controls, textvariable=self.status_var, fg="#fbbf24", bg="#1f2937", font=("Segoe UI", 10)).pack(side="right")
 
-        object_controls = tk.Frame(self.root, bg="#111827", padx=14, pady=(0, 7))
-        object_controls.pack(fill="x")
+        object_controls = tk.Frame(self.root, bg="#111827", padx=14, pady=0)
+        object_controls.pack(fill="x", pady=(0, 7))
         tk.Label(object_controls, text="Move selected target:", fg="#e5e7eb", bg="#111827", font=("Segoe UI", 10, "bold")).pack(side="left")
         object_buttons = [
             ("X -", "move_left", "#15803d"), ("X +", "move_right", "#15803d"),
