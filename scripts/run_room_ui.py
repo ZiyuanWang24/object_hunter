@@ -24,7 +24,11 @@ class LivingRoomLab:
     def __init__(self) -> None:
         self.root = tk.Tk()
         self.root.title("ObjectHunter - Living Room 3-D Lab")
-        self.root.geometry("1460x850")
+        # Keep the first window usable on a normal 1080p display.  The render
+        # panel expands with the window, so a large fixed size can clip the
+        # controls and make the app look unresponsive.
+        self.root.geometry("1220x780")
+        self.root.minsize(1000, 680)
         self.root.configure(bg="#111827")
         self.target_var = tk.StringVar(value="mug")
         self.status_var = tk.StringVar(value="Enter mug, bottle, book, or keys")
@@ -35,6 +39,8 @@ class LivingRoomLab:
         self.commands: queue.Queue[str] = queue.Queue()
         self.stop_event = threading.Event()
         self.worker: threading.Thread | None = None
+        self.worker_error: str | None = None
+        self.last_command = ""
         self.image = None
         self.image_label = None
         self._build_layout()
@@ -56,11 +62,15 @@ class LivingRoomLab:
         entry.bind("<Return>", lambda _event: self.start())
         buttons = [
             ("Start", self.start, "#16a34a"), ("Stop", self.stop, "#dc2626"), ("Reset", self.reset, "#374151"),
-            ("Occlude", lambda: self.commands.put("hide"), "#b45309"), ("Reveal", lambda: self.commands.put("show"), "#0891b2"),
-            ("Orbit ↺", lambda: self.commands.put("orbit_left"), "#7c3aed"), ("Orbit ↻", lambda: self.commands.put("orbit_right"), "#7c3aed"),
-            ("Zoom +", lambda: self.commands.put("zoom_in"), "#9333ea"), ("Zoom -", lambda: self.commands.put("zoom_out"), "#9333ea"),
-            ("Pan ←", lambda: self.commands.put("pan_left"), "#2563eb"), ("Pan →", lambda: self.commands.put("pan_right"), "#2563eb"),
-            ("Pan ↑", lambda: self.commands.put("pan_forward"), "#2563eb"), ("Pan ↓", lambda: self.commands.put("pan_back"), "#2563eb"),
+            ("Occlude", lambda: self._command("hide", "Occlusion enabled"), "#b45309"), ("Reveal", lambda: self._command("show", "Target revealed"), "#0891b2"),
+            ("Orbit left", lambda: self._command("orbit_left", "Camera orbit left"), "#7c3aed"),
+            ("Orbit right", lambda: self._command("orbit_right", "Camera orbit right"), "#7c3aed"),
+            ("Zoom +", lambda: self._command("zoom_in", "Camera zoom in"), "#9333ea"),
+            ("Zoom -", lambda: self._command("zoom_out", "Camera zoom out"), "#9333ea"),
+            ("Pan left", lambda: self._command("pan_left", "Camera pan left"), "#2563eb"),
+            ("Pan right", lambda: self._command("pan_right", "Camera pan right"), "#2563eb"),
+            ("Pan forward", lambda: self._command("pan_forward", "Camera pan forward"), "#2563eb"),
+            ("Pan back", lambda: self._command("pan_back", "Camera pan back"), "#2563eb"),
         ]
         for label, command, color in buttons:
             tk.Button(controls, text=label, command=command, bg=color, fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=2)
@@ -91,19 +101,30 @@ class LivingRoomLab:
             self.status_var.set("Use mug, bottle, book, or keys")
             return
         if self.worker and self.worker.is_alive():
+            self.status_var.set("Already running - use Stop before changing target")
             return
         self.stop_event.clear()
+        self.worker_error = None
+        self.last_command = ""
         self.status_var.set(f"Starting room target: {target}")
         self.worker = threading.Thread(target=self._worker, args=(target,), daemon=True)
         self.worker.start()
 
     def stop(self) -> None:
         self.stop_event.set()
-        self.status_var.set("Stopped")
+        self.status_var.set("Stopping room worker...")
 
     def reset(self) -> None:
-        self.commands.put("reset")
-        self.status_var.set("Tracker and camera reset")
+        self._command("reset", "Tracker and camera reset")
+
+    def _command(self, command: str, message: str) -> None:
+        """Queue a command and show immediate feedback while the worker renders."""
+        if not self.worker or not self.worker.is_alive():
+            self.status_var.set("Start the room worker first")
+            return
+        self.commands.put(command)
+        self.last_command = message
+        self.status_var.set(message)
 
     def _worker(self, target: str) -> None:
         try:
@@ -174,7 +195,8 @@ class LivingRoomLab:
                 frame_index += 1
                 time.sleep(max(0.0, 1.0 / 30.0 - (time.perf_counter() - now)))
         except Exception as exc:
-            self._put_status(f"Room worker error: {type(exc).__name__}: {exc}")
+            self.worker_error = f"Room worker error: {type(exc).__name__}: {exc}"
+            self._put_status(self.worker_error)
 
     def _put(self, value) -> None:
         try: self.latest.get_nowait()
@@ -201,9 +223,17 @@ class LivingRoomLab:
                 self.location_var.set(f"({pos[0]:.3f}, {pos[1]:.3f}) m")
                 self.lifecycle_var.set(f"#{record.object_id} {record.class_name} - {label}")
             self.metrics_var.set(f"FPS {fps:.1f}   Latency {latency:.2f} ms   Re-ID {tracker.memory.total_reidentifications}")
-            self.status_var.set("Room simulation running")
+            if self.worker_error:
+                self.status_var.set(self.worker_error)
+            elif self.last_command:
+                self.status_var.set(f"Running - {self.last_command}")
+            else:
+                self.status_var.set("Room simulation running")
         except queue.Empty:
-            pass
+            if self.worker_error:
+                self.status_var.set(self.worker_error)
+            elif self.worker and not self.worker.is_alive() and self.stop_event.is_set():
+                self.status_var.set("Stopped")
         self.root.after(40, self._refresh)
 
     def close(self) -> None:
