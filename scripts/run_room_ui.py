@@ -78,6 +78,20 @@ class LivingRoomLab:
             tk.Button(controls, text=label, command=command, bg=color, fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=2)
         tk.Label(controls, textvariable=self.status_var, fg="#fbbf24", bg="#1f2937", font=("Segoe UI", 10)).pack(side="right")
 
+        object_controls = tk.Frame(self.root, bg="#111827", padx=14, pady=(0, 7))
+        object_controls.pack(fill="x")
+        tk.Label(object_controls, text="Move selected target:", fg="#e5e7eb", bg="#111827", font=("Segoe UI", 10, "bold")).pack(side="left")
+        object_buttons = [
+            ("X -", "move_left", "#15803d"), ("X +", "move_right", "#15803d"),
+            ("Y -", "move_back", "#15803d"), ("Y +", "move_forward", "#15803d"),
+        ]
+        for label, command, color in object_buttons:
+            tk.Button(
+                object_controls, text=label, command=lambda c=command, l=label: self._command(c, f"Target moved {l}"),
+                bg=color, fg="white", relief="flat", padx=10, pady=3,
+            ).pack(side="left", padx=2)
+        tk.Label(object_controls, text="Moves the selected object on the tabletop plane", fg="#9ca3af", bg="#111827", font=("Segoe UI", 9)).pack(side="left", padx=10)
+
         body = tk.Frame(self.root, bg="#111827", padx=14, pady=14)
         body.pack(fill="both", expand=True)
         left = tk.Frame(body, bg="#030712", padx=6, pady=6)
@@ -96,7 +110,7 @@ class LivingRoomLab:
         tk.Label(right, textvariable=self.metrics_var, fg="#d1d5db", bg="#1f2937", font=("Consolas", 10), pady=10).pack(anchor="w")
         tk.Label(right, text="ROOM OBJECTS", fg="#f9fafb", bg="#1f2937", font=("Segoe UI", 12, "bold"), pady=8).pack(anchor="w")
         tk.Label(right, text="Sofa\nCoffee table\nTV + console\nBookshelf + books\nFloor lamp\nPlant\nMug / bottle / book / keys", fg="#d1d5db", bg="#1f2937", justify="left", font=("Segoe UI", 11), pady=6).pack(anchor="w")
-        tk.Label(right, text="Green = observed\nYellow = predicted during occlusion\nCamera controls change the 3-D view", fg="#9ca3af", bg="#1f2937", justify="left", font=("Segoe UI", 9), pady=16).pack(anchor="w")
+        tk.Label(right, text="Green = observed\nYellow = predicted during occlusion\nCamera controls change the 3-D view\nObject controls move the selected target", fg="#9ca3af", bg="#1f2937", justify="left", font=("Segoe UI", 9), pady=16).pack(anchor="w")
 
     def start(self) -> None:
         target = self.target_var.get().strip().lower()
@@ -144,6 +158,8 @@ class LivingRoomLab:
             target_id = None
             frame_index = 0
             hidden = False
+            object_xy = ROOM_TARGETS[target].copy()
+            initial_xy = ROOM_TARGETS[target].copy()
             last_wall = time.perf_counter()
             fps = 0.0
             self._put_status(f"Room camera tracking {target}")
@@ -159,15 +175,24 @@ class LivingRoomLab:
                         elif command == "pan_right": camera.lookat[0] += 0.25
                         elif command == "pan_forward": camera.lookat[1] += 0.25
                         elif command == "pan_back": camera.lookat[1] -= 0.25
+                        elif command == "move_left": object_xy[0] -= 0.12
+                        elif command == "move_right": object_xy[0] += 0.12
+                        elif command == "move_forward": object_xy[1] += 0.12
+                        elif command == "move_back": object_xy[1] -= 0.12
                         elif command == "hide": hidden = True
                         elif command == "show": hidden = False
                         elif command == "reset":
                             tracker.memory.reset(); tracker.filters.clear(); tracker.last_timestamp = None; target_id = None; hidden = False
                             camera.azimuth = 90.0; camera.elevation = -20.0; camera.distance = 5.5; camera.lookat[:] = [0.0, 1.5, 1.0]
+                            object_xy = initial_xy.copy()
                 except queue.Empty:
                     pass
 
-                xy = ROOM_TARGETS[target]
+                # Keep the target on the coffee-table workspace while allowing
+                # the user to move it interactively.
+                object_xy[0] = float(np.clip(object_xy[0], -0.90, 0.90))
+                object_xy[1] = float(np.clip(object_xy[1], 0.52, 1.42))
+                xy = object_xy.copy()
                 data.mocap_pos[mocap_id] = [float(xy[0]), float(xy[1]), 0.10 if hidden else 0.755]
                 mujoco.mj_forward(model, data)
                 renderer.update_scene(data, camera=camera)
