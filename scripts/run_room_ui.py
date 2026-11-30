@@ -43,6 +43,8 @@ class LivingRoomLab:
         self.last_command = ""
         self.image = None
         self.image_label = None
+        self.last_frame_data = None
+        self.resize_pending = True
         self._build_layout()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(50, self._refresh)
@@ -83,6 +85,7 @@ class LivingRoomLab:
         tk.Label(left, text="MOVABLE 3-D MUJOCO ROOM CAMERA", fg="#d1d5db", bg="#030712", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.image_label = tk.Label(left, bg="#030712")
         self.image_label.pack(fill="both", expand=True)
+        self.image_label.bind("<Configure>", self._on_image_configure)
 
         right = tk.Frame(body, bg="#1f2937", width=360, padx=14, pady=14)
         right.pack(side="right", fill="y", padx=(14, 0))
@@ -207,13 +210,36 @@ class LivingRoomLab:
     def _put_status(self, value: str) -> None:
         self.root.after(0, lambda: self.status_var.set(value))
 
+    def _on_image_configure(self, _event=None) -> None:
+        """Request a redraw using the panel's current size after a resize."""
+        self.resize_pending = True
+
+    def _fit_frame_to_panel(self, frame: np.ndarray) -> tuple[int, int]:
+        """Return a 16:9 display size that fits the live Tk image panel."""
+        frame_h, frame_w = frame.shape[:2]
+        panel_w = self.image_label.winfo_width() - 12
+        panel_h = self.image_label.winfo_height() - 12
+        if panel_w <= 1 or panel_h <= 1:
+            return frame_w, frame_h
+        scale = min(panel_w / frame_w, panel_h / frame_h)
+        return max(1, int(frame_w * scale)), max(1, int(frame_h * scale))
+
     def _refresh(self) -> None:
+        received = False
         try:
-            frame, record, tracker, fps, latency = self.latest.get_nowait()
-            view = cv2.resize(frame, (1000, 562))
+            self.last_frame_data = self.latest.get_nowait()
+            received = True
+        except queue.Empty:
+            pass
+
+        if self.last_frame_data is not None and (received or self.resize_pending):
+            frame, record, tracker, fps, latency = self.last_frame_data
+            display_size = self._fit_frame_to_panel(frame)
+            view = cv2.resize(frame, display_size, interpolation=cv2.INTER_AREA)
             image = cv2.cvtColor(view, cv2.COLOR_BGR2RGB)
             self.image = ImageTk.PhotoImage(Image.fromarray(image))
             self.image_label.configure(image=self.image)
+            self.resize_pending = False
             if record is None:
                 self.location_var.set("Waiting for target")
                 self.lifecycle_var.set("NOT FOUND")
@@ -229,7 +255,7 @@ class LivingRoomLab:
                 self.status_var.set(f"Running - {self.last_command}")
             else:
                 self.status_var.set("Room simulation running")
-        except queue.Empty:
+        else:
             if self.worker_error:
                 self.status_var.set(self.worker_error)
             elif self.worker and not self.worker.is_alive() and self.stop_event.is_set():
