@@ -1,0 +1,62 @@
+<mujoco model="objecthunter_tabletop">
+  <option timestep="0.0166667" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <visual>
+    <global offwidth="960" offheight="540"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.35 0.35 0.35" specular="0.18 0.18 0.18"/>
+  </visual>
+  <asset>
+    <texture name="food_tex" type="2d" file="assets/meshes/Textures/food_colormap.png"/>
+    <texture name="platformer_tex" type="2d" file="assets/meshes/Textures/platformer_colormap.png"/>
+    <material name="floor_mat" rgba="0.055 0.07 0.09 1" reflectance="0.12"/>
+    <material name="wood_mat" rgba="0.38 0.20 0.08 1" reflectance="0.08" shininess="0.22"/>
+    <material name="edge_mat" rgba="0.16 0.07 0.025 1" reflectance="0.06"/>
+    <material name="wood_highlight" rgba="0.52 0.29 0.11 1" reflectance="0.07"/>
+    <material name="ceramic_mat" rgba="0.08 0.36 0.95 1" reflectance="0.18" shininess="0.55" specular="0.45"/>
+    <material name="ceramic_dark" rgba="0.025 0.08 0.22 1" reflectance="0.12"/>
+    <material name="coffee_mat" rgba="0.055 0.018 0.008 1" reflectance="0.08"/>
+    <material name="bottle_mat" rgba="0.08 0.75 0.26 1" reflectance="0.16" shininess="0.45" specular="0.35"/>
+    <material name="bottle_dark" rgba="0.025 0.22 0.07 1" reflectance="0.12"/>
+    <material name="label_mat" rgba="0.72 0.92 0.72 1" reflectance="0.03"/>
+    <material name="book_mat" rgba="0.72 0.12 0.70 1" reflectance="0.12" shininess="0.30"/>
+    <material name="book_edge" rgba="0.42 0.045 0.38 1" reflectance="0.08"/>
+    <material name="key_mat" rgba="0.72 0.74 0.78 1" reflectance="0.65" shininess="0.75" specular="0.8"/>
+    <material name="key_dark" rgba="0.25 0.27 0.31 1" reflectance="0.35" shininess="0.55"/>
+    <material name="paper_mat" rgba="0.88 0.84 0.70 1" reflectance="0.02"/>
+    <material name="bookmark_mat" rgba="0.86 0.10 0.08 1" reflectance="0.04"/>
+    <material name="mug_mesh_mat" rgba="0.08 0.36 0.95 1" reflectance="0.20" shininess="0.65" specular="0.55"/>
+    <material name="bottle_mesh_mat" rgba="0.08 0.75 0.26 1" reflectance="0.15" shininess="0.55" specular="0.40"/>
+    <material name="book_mesh_mat" texture="food_tex" texrepeat="1 1" texuniform="true" rgba="1 1 1 1" reflectance="0.08"/>
+    <material name="key_mesh_mat" rgba="0.72 0.74 0.78 1" reflectance="0.65" shininess="0.80" specular="0.85"/>
+    <mesh name="mug_mesh" file="assets/meshes/mug.obj"/>
+    <mesh name="bottle_mesh" file="assets/meshes/bottle.obj"/>
+    <mesh name="book_mesh" file="assets/meshes/book.obj"/>
+    <mesh name="key_mesh" file="assets/meshes/key.obj"/>
+  </asset>
+  <worldbody>
+    <light pos="-1.5 -1.8 3.0" dir="0.3 0.35 -1" diffuse="0.75 0.78 0.85" specular="0.25 0.25 0.25"/>
+    <light pos="1.7 0.8 2.4" dir="-0.45 -0.25 -1" diffuse="0.42 0.34 0.26" specular="0.15 0.12 0.1"/>
+    <geom name="floor" type="plane" size="4 4 0.1" material="floor_mat"/>
+    <body name="desk" pos="0 0 0.72">
+      <geom name="desk_top" type="box" size="0.72 0.50 0.035" material="wood_mat"/>
+      <geom name="desk_inset" type="box" pos="0 0 0.038" size="0.66 0.44 0.004" material="wood_highlight"/>
+      <geom name="desk_edge" type="box" pos="0 0 -0.07" size="0.75 0.53 0.035" material="edge_mat"/>
+      <geom name="desk_leg_front_left" type="box" pos="-0.62 -0.40 -0.38" size="0.055 0.055 0.34" material="edge_mat"/>
+      <geom name="desk_leg_front_right" type="box" pos="0.62 -0.40 -0.38" size="0.055 0.055 0.34" material="edge_mat"/>
+      <geom name="desk_leg_back_left" type="box" pos="-0.62 0.40 -0.38" size="0.055 0.055 0.34" material="edge_mat"/>
+      <geom name="desk_leg_back_right" type="box" pos="0.62 0.40 -0.38" size="0.055 0.055 0.34" material="edge_mat"/>
+    </body>
+    <body name="cup" mocap="true" pos="-0.30 -0.15 0.755">
+      <geom name="cup_mesh_geom" type="mesh" mesh="mug_mesh" material="mug_mesh_mat" contype="0" conaffinity="0"/>
+    </body>
+    <body name="bottle" mocap="true" pos="0.28 -0.05 0.755">
+      <geom name="bottle_mesh_geom" type="mesh" mesh="bottle_mesh" material="bottle_mesh_mat" contype="0" conaffinity="0"/>
+    </body>
+    <body name="book" mocap="true" pos="0.30 0.27 0.755">
+      <geom name="book_mesh_geom" type="mesh" mesh="book_mesh" material="book_mesh_mat" contype="0" conaffinity="0"/>
+    </body>
+    <body name="keys" mocap="true" pos="-0.28 0.27 0.755">
+      <geom name="key_mesh_geom" type="mesh" mesh="key_mesh" material="key_mesh_mat" contype="0" conaffinity="0"/>
+    </body>
+    <camera name="rgb_camera" pos="0 -0.05 2.65" quat="1 0 0 0" fovy="48"/>
+  </worldbody>
+</mujoco>
