@@ -23,7 +23,7 @@ The strongest short-case result is **IDF1 0.927 with zero identity switches** on
 
 Try the [remote ObjectHunter dashboard](https://desktop-2i1gapt.tail675fbc.ts.net/?v=stage1-report), or read the full [Stage 1 benchmark report](docs/benchmark_report.md) for protocol details, baseline comparisons, demos, limitations, and next steps.
 
-Demo videos: [MuJoCo tracking dashboard](docs/media/mujoco_dashboard.mp4) · [neural simulation overlay](docs/media/neural_simulation_overlay.mp4)
+Demo videos: [real YCBMultiTrack app replay](docs/media/ycb_real_live_replay_demo.mp4) · [MuJoCo tracking dashboard](docs/media/mujoco_dashboard.mp4) · [neural simulation overlay](docs/media/neural_simulation_overlay.mp4)
 
 ## Architecture
 

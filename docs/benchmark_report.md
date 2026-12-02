@@ -85,6 +85,10 @@ The screenshot below is taken from the browser replay app and shows the real ann
 
 Try the live app: [ObjectHunter remote dashboard](https://desktop-2i1gapt.tail675fbc.ts.net/?v=stage1-report). Select **Benchmark replay**, load the real YCBMultiTrack sequence, then use **Play**, **Step**, and **Reset replay**.
 
+The live URL is restricted to devices authorized on the configured Tailscale network. For everyone else, use the recorded real-data replay: [Open the YCBMultiTrack app demo video](media/ycb_real_live_replay_demo.mp4).
+
+<video controls width="720" src="media/ycb_real_live_replay_demo.mp4">Recorded real YCBMultiTrack app replay</video>
+
 <video controls width="720" src="media/mujoco_dashboard.mp4">MuJoCo ObjectHunter dashboard demo</video>
 
 [Open the MuJoCo dashboard demo video](media/mujoco_dashboard.mp4)
@@ -105,6 +109,7 @@ The GIFs below show progression through the available cases. They are uniformly 
 
 ![Neural simulation overlay progression](media/neural_simulation_overlay.gif)
 
+
 ## Limitations
 
 - **Detector recall is the main bottleneck.** The identity library cannot assign an ID when YOLO produces no usable detection. This explains the low single-target IDF1 despite good box and mask IoU on matched detections.
@@ -121,7 +126,8 @@ The GIFs below show progression through the available cases. They are uniformly 
 3. Add a track-before-detect fallback that uses motion and short-term appearance evidence to bridge detector misses without inflating false positives.
 4. Calibrate DINOv2 gallery thresholds on held-out sequences and report same-class confusion, recovery latency, and HOTA in addition to IDF1.
 5. Run ByteTrack, BoT-SORT, and ObjectHunter from the same saved detections on the real benchmark.
-6. Add a separate 6-D pose branch only if pose estimation is required; keep it separate from the current identity-tracking claims.
+6. Improve the rendered simulation domain only if simulation-to-real transfer becomes a project goal.
+7. Add a separate 6-D pose branch only if pose estimation is required; keep it separate from the current identity-tracking claims.
 
 ## Reproduce
 
