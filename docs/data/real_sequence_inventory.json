@@ -1,0 +1,17 @@
+{
+  "dataset": "YCBMultiTrack-Real",
+  "total_frames": 16314,
+  "sequences": [
+    {"name": "005_tomato_soup_can", "frames": 1420},
+    {"name": "005_tomato_soup_can_008_pudding_box_easy", "frames": 1181},
+    {"name": "005_tomato_soup_can_008_pudding_box_hard", "frames": 1587},
+    {"name": "006_mustard_bottle", "frames": 1816},
+    {"name": "006_mustard_bottle_010_potted_meat_can_005_tomato_soup_can", "frames": 1366},
+    {"name": "006_mustard_bottle_010_potted_meat_can_easy", "frames": 1342},
+    {"name": "006_mustard_bottle_010_potted_meat_can_hard", "frames": 1769},
+    {"name": "008_pudding_box", "frames": 1316},
+    {"name": "010_potted_meat_can", "frames": 1419},
+    {"name": "021_bleach_cleanser", "frames": 1561},
+    {"name": "021_bleach_cleanser_005_tomato_soup_can_008_pudding_box", "frames": 1537}
+  ]
+}

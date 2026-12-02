@@ -6,15 +6,18 @@ ObjectHunter is a one-day MVP for **uncertainty-aware object-centric spatial mem
 
 Stage 1 is complete. The project now includes a fine-tuned YCB detector, temporal confidence filtering, DINOv2 appearance matching, a five-frame identity library, occlusion/re-identification memory, and a browser replay dashboard that can be used from an iPad.
 
-The strongest current real-data result is **IDF1 0.927 with zero identity switches** on a 300-frame, three-object YCBMultiTrack sequence. On the longer 1,420-frame single-target tomato-can sequence, the identity-library configuration reaches detection F1 **0.746** and IDF1 **0.241**; the remaining gap is primarily missed detections, which appearance matching cannot recover by itself.
+The strongest short-case result is **IDF1 0.927 with zero identity switches** on a 300-frame, three-object YCBMultiTrack sequence. The full real split covers **all 16,314 frames across 11 sequences** and reaches detection F1 **0.858**, IDF1 **0.208**, 96 identity switches, and 61.1% recovery in the full-split no-DINO run. On the longer 1,420-frame single-target tomato-can sequence, the identity-library configuration reaches detection F1 **0.746** and IDF1 **0.241**; the remaining gap is primarily missed detections, which appearance matching cannot recover by itself.
 
 | Result | Detection F1 | IDF1 | ID switches | Recovery |
 | --- | ---: | ---: | ---: | ---: |
 | Pretrained YOLO11n, real single-target baseline | 0.081 | 0.029 | 23 | 0% |
 | Fine-tuned YCB + identity library, real single-target | 0.746 | 0.241 | 8 | 40% |
 | **Fine-tuned YCB + identity library, real multi-object** | **0.998** | **0.927** | **0** | **100%** |
+| Fine-tuned YCB, all 11 real sequences / 16,314 frames | 0.858 | 0.208 | 96 | 61.1% |
 
 ![Benchmark progress](docs/media/tracking_progress.svg)
+
+![All real benchmark cases](docs/media/ycb_real_cases_overview.gif)
 
 ![Browser benchmark replay](docs/media/benchmark_replay_frame.jpg)
 

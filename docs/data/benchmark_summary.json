@@ -1,0 +1,41 @@
+{
+  "protocol": "RGB-only image-space evaluation; IoU threshold 0.5 unless noted",
+  "real_single_target_1420": {
+    "dataset": "YCBMultiTrack-Real / 005_tomato_soup_can",
+    "pretrained_yolo11n": {"detection_f1": 0.0814, "idf1": 0.0294, "id_switches": 23},
+    "ycb_finetuned_identity_library": {"detection_f1": 0.7457, "idf1": 0.2413, "id_switches": 8, "recovery_rate": 0.4, "mean_recovery_delay_frames": 45.4},
+    "ycb_finetuned_tracking_final_ablation": {"detection_f1": 0.7701, "idf1": 0.6292, "id_switches": 0}
+  },
+  "real_multi_object_300": {
+    "dataset": "YCBMultiTrack-Real / 006_mustard_bottle_010_potted_meat_can_005_tomato_soup_can",
+    "ycb_finetuned_identity_library": {"detection_f1": 0.9983, "idf1": 0.9273, "id_switches": 0, "recovery_rate": 1.0, "mean_recovery_delay_frames": 11.0}
+  },
+  "real_all_sequences_16314": {
+    "dataset": "YCBMultiTrack-Real / all 11 available sequences",
+    "frames_processed": 16314,
+    "detector": "fine-tuned YCB YOLO11n-seg",
+    "appearance_encoder": "disabled for full-split runtime",
+    "detection_f1": 0.8582,
+    "idf1": 0.2083,
+    "id_switches": 96,
+    "recovery_rate": 0.6105,
+    "mean_recovery_delay_frames": 37.61
+  },
+  "ycbv_image_space_900": {
+    "yolo11n_pretrained": {"detection_f1": 0.3831, "precision": 0.5512, "recall": 0.2936, "mean_box_iou": 0.9207, "mean_mask_iou": 0.8933},
+    "oracle_visible_ground_truth": {"detection_f1": 1.0}
+  },
+  "simulation_2705": {
+    "objecthunter": {"idf1": 0.1243, "id_switches": 18},
+    "bytetrack": {"idf1": 0.0571, "id_switches": 9},
+    "botsort": {"idf1": 0.0457, "id_switches": 1},
+    "oracle_visible_ground_truth": {"idf1": 0.3791, "id_switches": 0}
+  },
+  "simulation_neural_domain_gap_480": {
+    "detector": "YOLO11n-seg pretrained on COCO",
+    "detection_f1": 0.0,
+    "measured_pipeline_fps": 32.54,
+    "oracle_tracker_position_rmse_m": 0.00173,
+    "oracle_tracker_id_switches": 0
+  }
+}
