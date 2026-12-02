@@ -2,6 +2,8 @@
 
 **Scope.** Stage 1 establishes a reproducible RGB-only tracking system, a real-data replay app, and a benchmark protocol. The results below are image-space detection, segmentation, and identity-tracking results. This stage does not claim 6-D pose accuracy.
 
+**Recorded app demo:** [YCBMultiTrack real replay video](media/ycb_real_live_replay_demo.mp4)
+
 ## Executive result
 
 The strongest short-case result is the real multi-object YCBMultiTrack sequence: **IDF1 0.927, zero identity switches, 100% reappearance recovery** over 300 frames. The complete real split is more demanding: **16,314 frames across 11 sequences** produce detection F1 **0.858**, IDF1 **0.208**, 96 identity switches, and 61.1% recovery in the full-split no-DINO run. The long single-target tomato-can sequence is detector-limited: the identity-library run reaches **detection F1 0.746 but IDF1 0.241**.

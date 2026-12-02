@@ -4,6 +4,8 @@ ObjectHunter is a one-day MVP for **uncertainty-aware object-centric spatial mem
 
 ## Stage 1 milestone: real benchmark + iPad demo
 
+**Report:** [Stage 1 benchmark report](docs/benchmark_report.md) · **Recorded demo:** [real YCBMultiTrack app replay](docs/media/ycb_real_live_replay_demo.mp4)
+
 Stage 1 is complete. The project now includes a fine-tuned YCB detector, temporal confidence filtering, DINOv2 appearance matching, a five-frame identity library, occlusion/re-identification memory, and a browser replay dashboard that can be used from an iPad.
 
 The strongest short-case result is **IDF1 0.927 with zero identity switches** on a 300-frame, three-object YCBMultiTrack sequence. The full real split covers **all 16,314 frames across 11 sequences** and reaches detection F1 **0.858**, IDF1 **0.208**, 96 identity switches, and 61.1% recovery in the full-split no-DINO run. On the longer 1,420-frame single-target tomato-can sequence, the identity-library configuration reaches detection F1 **0.746** and IDF1 **0.241**; the remaining gap is primarily missed detections, which appearance matching cannot recover by itself.
