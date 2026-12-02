@@ -8,16 +8,15 @@ ObjectHunter is a one-day MVP for **uncertainty-aware object-centric spatial mem
 
 Stage 1 is complete. The project now includes a fine-tuned YCB detector, temporal confidence filtering, DINOv2 appearance matching, a five-frame identity library, occlusion/re-identification memory, and a browser replay dashboard that can be used from an iPad.
 
-The strongest short-case result is **IDF1 0.927 with zero identity switches** on a 300-frame, three-object YCBMultiTrack sequence. The full real split covers **all 16,314 frames across 11 sequences** and reaches detection F1 **0.858**, IDF1 **0.208**, 96 identity switches, and 61.1% recovery in the full-split no-DINO run. On the longer 1,420-frame single-target tomato-can sequence, the identity-library configuration reaches detection F1 **0.746** and IDF1 **0.241**; the remaining gap is primarily missed detections, which appearance matching cannot recover by itself.
+The clean headline comparison evaluates **all 16,314 frames across 11 real YCBMultiTrack videos** with identical settings. Fine-tuning raises detection F1 from **0.230 to 0.858**; adding batched DINOv2 identity matching then raises IDF1 from **0.395 to 0.456** and reduces identity switches from **82 to 81**. The earlier 300-frame multi-object result (IDF1 0.927) remains a short-case diagnostic in the [full report](docs/benchmark_report.md), not the headline comparison.
 
-| Result | Detection F1 | IDF1 | ID switches | Recovery |
+| Clean full-split result | Detection F1 | IDF1 | ID switches | Recovery |
 | --- | ---: | ---: | ---: | ---: |
-| Pretrained YOLO11n, real single-target baseline | 0.081 | 0.029 | 23 | 0% |
-| Fine-tuned YCB + identity library, real single-target | 0.746 | 0.241 | 8 | 40% |
-| **Fine-tuned YCB + identity library, real multi-object** | **0.998** | **0.927** | **0** | **100%** |
-| Fine-tuned YCB, all 11 real sequences / 16,314 frames | 0.858 | 0.208 | 96 | 61.1% |
+| Pretrained YOLO11n + tracker | 0.230 | 0.072 | 287 | 14.1% |
+| Fine-tuned YCB + tracker, no DINO | 0.858 | 0.395 | 82 | 61.1% |
+| **Fine-tuned YCB + DINO identity library** | **0.858** | **0.456** | **81** | **61.1%** |
 
-![Benchmark progress](docs/media/tracking_progress.svg)
+![Clean full-split comparison](docs/media/clean_real_overall.svg)
 
 ![All real benchmark cases](docs/media/ycb_real_cases_overview.gif)
 

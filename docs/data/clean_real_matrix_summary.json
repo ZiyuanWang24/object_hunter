@@ -1,0 +1,29 @@
+{
+  "protocol": {
+    "dataset": "YCBMultiTrack-Real",
+    "videos": 11,
+    "frames": 16314,
+    "confidence": 0.35,
+    "iou_threshold": 0.5,
+    "oracle": false,
+    "single_target_shortcut": false
+  },
+  "overall": {
+    "pretrained_yolo11n_no_dino": {"detection_f1": 0.2295, "idf1": 0.0724, "id_switches": 287, "recovery_rate": 0.1406},
+    "ycb_finetuned_no_dino": {"detection_f1": 0.8582, "idf1": 0.3954, "id_switches": 82, "recovery_rate": 0.6105},
+    "ycb_finetuned_dino_identity_library": {"detection_f1": 0.8582, "idf1": 0.4560, "id_switches": 81, "recovery_rate": 0.6105}
+  },
+  "per_video": [
+    {"name": "005_tomato_soup_can", "frames": 1420, "pretrained": {"detection_f1": 0.081, "idf1": 0.020, "id_switches": 17}, "finetuned_no_dino": {"detection_f1": 0.691, "idf1": 0.179, "id_switches": 15}, "finetuned_dino": {"detection_f1": 0.691, "idf1": 0.172, "id_switches": 13}},
+    {"name": "005_tomato_soup_can_008_pudding_box_easy", "frames": 1181, "pretrained": {"detection_f1": 0.134, "idf1": 0.054, "id_switches": 14}, "finetuned_no_dino": {"detection_f1": 0.964, "idf1": 0.480, "id_switches": 3}, "finetuned_dino": {"detection_f1": 0.964, "idf1": 0.443, "id_switches": 5}},
+    {"name": "005_tomato_soup_can_008_pudding_box_hard", "frames": 1587, "pretrained": {"detection_f1": 0.087, "idf1": 0.068, "id_switches": 10}, "finetuned_no_dino": {"detection_f1": 0.882, "idf1": 0.302, "id_switches": 18}, "finetuned_dino": {"detection_f1": 0.882, "idf1": 0.397, "id_switches": 26}},
+    {"name": "006_mustard_bottle", "frames": 1816, "pretrained": {"detection_f1": 0.220, "idf1": 0.039, "id_switches": 17}, "finetuned_no_dino": {"detection_f1": 0.664, "idf1": 0.178, "id_switches": 5}, "finetuned_dino": {"detection_f1": 0.664, "idf1": 0.310, "id_switches": 2}},
+    {"name": "006_mustard_bottle_010_potted_meat_can_005_tomato_soup_can", "frames": 1366, "pretrained": {"detection_f1": 0.402, "idf1": 0.135, "id_switches": 50}, "finetuned_no_dino": {"detection_f1": 0.900, "idf1": 0.509, "id_switches": 7}, "finetuned_dino": {"detection_f1": 0.900, "idf1": 0.420, "id_switches": 8}},
+    {"name": "006_mustard_bottle_010_potted_meat_can_easy", "frames": 1342, "pretrained": {"detection_f1": 0.371, "idf1": 0.077, "id_switches": 39}, "finetuned_no_dino": {"detection_f1": 0.983, "idf1": 0.637, "id_switches": 2}, "finetuned_dino": {"detection_f1": 0.983, "idf1": 0.636, "id_switches": 5}},
+    {"name": "006_mustard_bottle_010_potted_meat_can_hard", "frames": 1769, "pretrained": {"detection_f1": 0.378, "idf1": 0.081, "id_switches": 52}, "finetuned_no_dino": {"detection_f1": 0.940, "idf1": 0.375, "id_switches": 17}, "finetuned_dino": {"detection_f1": 0.940, "idf1": 0.258, "id_switches": 16}},
+    {"name": "008_pudding_box", "frames": 1316, "pretrained": {"detection_f1": 0.076, "idf1": 0.030, "id_switches": 10}, "finetuned_no_dino": {"detection_f1": 0.957, "idf1": 0.263, "id_switches": 3}, "finetuned_dino": {"detection_f1": 0.957, "idf1": 0.687, "id_switches": 0}},
+    {"name": "010_potted_meat_can", "frames": 1419, "pretrained": {"detection_f1": 0.087, "idf1": 0.024, "id_switches": 20}, "finetuned_no_dino": {"detection_f1": 0.991, "idf1": 0.400, "id_switches": 2}, "finetuned_dino": {"detection_f1": 0.991, "idf1": 0.761, "id_switches": 0}},
+    {"name": "021_bleach_cleanser", "frames": 1561, "pretrained": {"detection_f1": 0.242, "idf1": 0.063, "id_switches": 22}, "finetuned_no_dino": {"detection_f1": 0.573, "idf1": 0.245, "id_switches": 4}, "finetuned_dino": {"detection_f1": 0.573, "idf1": 0.463, "id_switches": 0}},
+    {"name": "021_bleach_cleanser_005_tomato_soup_can_008_pudding_box", "frames": 1537, "pretrained": {"detection_f1": 0.277, "idf1": 0.112, "id_switches": 36}, "finetuned_no_dino": {"detection_f1": 0.809, "idf1": 0.451, "id_switches": 6}, "finetuned_dino": {"detection_f1": 0.809, "idf1": 0.593, "id_switches": 6}}
+  ]
+}

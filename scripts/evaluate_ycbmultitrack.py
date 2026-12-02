@@ -140,6 +140,8 @@ def main() -> None:
     parser.add_argument("--iou-threshold", type=float, default=0.5)
     parser.add_argument("--dormant-timeout", type=float, default=1.0)
     parser.add_argument("--max-frames", type=int, default=0)
+    parser.add_argument("--embedding-refresh", type=int, default=3, help="Recompute DINO embeddings every N frames")
+    parser.add_argument("--dino-batch-size", type=int, default=32, help="Batch size for DINO crops across consecutive frames")
     parser.add_argument(
         "--target-class",
         help="Only track this detector class (recommended for a fine-tuned YCB model)",
@@ -173,6 +175,7 @@ def main() -> None:
     detection_frames = []
     processed = 0
     sequence_counts = {}
+    per_sequence = {}
     for sequence in sequences:
         # Sequence identities are local to each recording. Never carry a
         # tracker or gallery from one benchmark sequence into another.
@@ -182,6 +185,7 @@ def main() -> None:
                 target_class=args.target_class,
                 observed_only=args.observed_only,
                 single_target=args.single_target,
+                embedding_refresh=args.embedding_refresh,
                 # This adapter intentionally tracks image-space pixels rather
                 # than tabletop metres, so use pixel-scale filter noise/gating.
                 tracker_kwargs={
@@ -197,6 +201,8 @@ def main() -> None:
         else:
             runner = BoxMOTRunner(args.tracker)
         local_count = 0
+        local_detection_frames = []
+        local_tracking_frames = []
         for frame_index, image_path, truth in sequence_frames(sequence):
             if args.max_frames and processed >= args.max_frames:
                 break
@@ -207,9 +213,16 @@ def main() -> None:
             raw_predictions, track_predictions = runner.update(frame, timestamp, detections)
             detection_frames.append((raw_predictions, visible_truth(truth)))
             tracking_frames.append((track_predictions, truth))
+            local_detection_frames.append((raw_predictions, visible_truth(truth)))
+            local_tracking_frames.append((track_predictions, truth))
             processed += 1
             local_count += 1
         sequence_counts[sequence.name] = local_count
+        per_sequence[sequence.name] = {
+            "frames_processed": local_count,
+            "visible_detection_metrics": detection_metrics(local_detection_frames, args.iou_threshold),
+            "tracking_metrics": tracking_metrics(local_tracking_frames, args.iou_threshold),
+        }
         if args.max_frames and processed >= args.max_frames:
             break
 
@@ -222,6 +235,11 @@ def main() -> None:
         "frames_processed": processed,
         "sequences": sequence_counts,
         "matching_iou_threshold": args.iou_threshold,
+        "confidence": args.confidence,
+        "embedding_refresh": args.embedding_refresh,
+        "dino_batch_size": args.dino_batch_size,
+        "dino_enabled": bool(embedder is not None),
+        "per_sequence": per_sequence,
         "visible_detection_metrics": detection_metrics(detection_frames, args.iou_threshold),
         "tracking_metrics": tracking_metrics(tracking_frames, args.iou_threshold),
         "interpretation": "RGB-only image-space tracking; depth and 6-D pose are withheld. Spatial metrics should be restricted to tabletop intervals.",

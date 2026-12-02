@@ -59,16 +59,17 @@ def track_dict(track, *, track_id: str | int | None = None, timestamp: float | N
 
 
 class ObjectHunterRunner:
-    def __init__(self, detector=None, embedder=None, tracker_kwargs=None, target_class=None, observed_only=False, single_target=False):
+    def __init__(self, detector=None, embedder=None, tracker_kwargs=None, target_class=None, observed_only=False, single_target=False, embedding_refresh=3):
         self.detector = detector
         self.embedder = embedder
         self.target_class = target_class.lower() if target_class else None
         self.observed_only = observed_only
         self.single_target = single_target
+        self.embedding_refresh = max(1, int(embedding_refresh))
         self.frame_index = 0
         self.tracker = MultiObjectTracker(**(tracker_kwargs or {}))
 
-    def update(self, frame, timestamp, detections=None):
+    def update(self, frame, timestamp, detections=None, embeddings=None):
         if detections is None:
             if self.detector is None:
                 detections = []
@@ -90,9 +91,10 @@ class ObjectHunterRunner:
                 detection.class_name = "object"
             if detection.world_position is None:
                 detection.world_position = detection.center.copy()
-        if self.embedder is not None and (
-            self.frame_index % 3 == 0 or any(d.embedding is None for d in detections)
-        ):
+        if embeddings is not None:
+            for detection, embedding in zip(detections, embeddings):
+                detection.embedding = embedding
+        elif self.embedder is not None and self.frame_index % self.embedding_refresh == 0:
             crops = []
             for detection in detections:
                 x1, y1, x2, y2 = map(int, detection.bbox)

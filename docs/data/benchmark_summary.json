@@ -13,13 +13,11 @@
   "real_all_sequences_16314": {
     "dataset": "YCBMultiTrack-Real / all 11 available sequences",
     "frames_processed": 16314,
-    "detector": "fine-tuned YCB YOLO11n-seg",
-    "appearance_encoder": "disabled for full-split runtime",
-    "detection_f1": 0.8582,
-    "idf1": 0.2083,
-    "id_switches": 96,
-    "recovery_rate": 0.6105,
-    "mean_recovery_delay_frames": 37.61
+    "clean_matrix": {
+      "pretrained_yolo11n_no_dino": {"detection_f1": 0.2295, "idf1": 0.0724, "id_switches": 287, "recovery_rate": 0.1406},
+      "ycb_finetuned_no_dino": {"detection_f1": 0.8582, "idf1": 0.3954, "id_switches": 82, "recovery_rate": 0.6105},
+      "ycb_finetuned_dino_identity_library": {"detection_f1": 0.8582, "idf1": 0.4560, "id_switches": 81, "recovery_rate": 0.6105}
+    }
   },
   "ycbv_image_space_900": {
     "yolo11n_pretrained": {"detection_f1": 0.3831, "precision": 0.5512, "recall": 0.2936, "mean_box_iou": 0.9207, "mean_mask_iou": 0.8933},
