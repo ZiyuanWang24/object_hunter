@@ -30,12 +30,5 @@
     "bytetrack": {"idf1": 0.0571, "id_switches": 9},
     "botsort": {"idf1": 0.0457, "id_switches": 1},
     "oracle_visible_ground_truth": {"idf1": 0.3791, "id_switches": 0}
-  },
-  "simulation_neural_domain_gap_480": {
-    "detector": "YOLO11n-seg pretrained on COCO",
-    "detection_f1": 0.0,
-    "measured_pipeline_fps": 32.54,
-    "oracle_tracker_position_rmse_m": 0.00173,
-    "oracle_tracker_id_switches": 0
   }
 }

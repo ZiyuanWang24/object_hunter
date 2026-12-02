@@ -27,7 +27,6 @@ The strongest short-case result is the real multi-object YCBMultiTrack sequence:
 | YCBMultiTrack real / multi | 300 frames, three-object sequence | RGB only | detection F1, IDF1, switches, recovery |
 | YCBMultiTrack real / full split | 11 sequences, 16,314 frames | RGB only; no frame cap | detection F1, IDF1, switches, recovery |
 | YCBMultiTrack simulation | 2,705 frames | RGB only; controlled split | ObjectHunter versus ByteTrack and BoT-SORT |
-| MuJoCo neural domain check | 480 rendered frames | YOLO11n-seg on rendered RGB | detection F1 and pipeline throughput |
 
 All tracking scores use the same visible-ground-truth matching threshold (IoU >= 0.5). The real-data evaluations withhold depth and 6-D pose. The oracle rows are upper bounds and are not headline system results.
 
@@ -91,32 +90,17 @@ The live URL is restricted to devices authorized on the configured Tailscale net
 
 <video controls width="720" src="media/ycb_real_live_replay_demo.mp4">Recorded real YCBMultiTrack app replay</video>
 
-<video controls width="720" src="media/mujoco_dashboard.mp4">MuJoCo ObjectHunter dashboard demo</video>
-
-[Open the MuJoCo dashboard demo video](media/mujoco_dashboard.mp4)
-
-<video controls width="720" src="media/neural_simulation_overlay.mp4">Neural detector overlay on the rendered simulation</video>
-
-[Open the neural simulation overlay video](media/neural_simulation_overlay.mp4)
-
-The MuJoCo dashboard video demonstrates the tracker UI and controlled occlusion/re-identification behavior. The neural overlay video demonstrates the detector domain gap; it is intentionally included as a failure-analysis example, not as a success claim.
-
 ### GIF case previews
 
 The GIFs below show progression through the available cases. They are uniformly sampled visual previews for readability; the metrics above were computed over every frame in the stated evaluation set.
 
 ![Real YCBMultiTrack case overview](media/ycb_real_cases_overview.gif)
 
-![MuJoCo dashboard progression](media/mujoco_dashboard.gif)
-
-![Neural simulation overlay progression](media/neural_simulation_overlay.gif)
-
 
 ## Limitations
 
 - **Detector recall is the main bottleneck.** The identity library cannot assign an ID when YOLO produces no usable detection. This explains the low single-target IDF1 despite good box and mask IoU on matched detections.
 - **The long single-target sequence is not a strong identity-competition test.** The 300-frame multi-object sequence is the better test of same-class identity separation.
-- **Simulation is not photorealistic enough for pretrained detection.** YOLO achieves 0 detection F1 on the 480-frame MuJoCo neural check, while the oracle tracker reaches 0.00173 m position RMSE and zero switches. This cleanly separates tracker quality from detector domain gap.
 - **No 6-D pose metric is reported.** ObjectHunter currently evaluates RGB image-space boxes, masks, centers, and persistent IDs; it does not estimate BOP-style 6-D object pose.
 - **External baselines are not fully apples-to-apples yet.** ByteTrack and BoT-SORT were compared on the controlled simulation split. A complete real-data comparison requires exporting one fixed detection stream and running every tracker on the same real sequences.
 - **Raw datasets and model weights are not committed.** The report stores compact summary data and demo media; the official dataset download steps remain in the README.
@@ -128,8 +112,7 @@ The GIFs below show progression through the available cases. They are uniformly 
 3. Add a track-before-detect fallback that uses motion and short-term appearance evidence to bridge detector misses without inflating false positives.
 4. Calibrate DINOv2 gallery thresholds on held-out sequences and report same-class confusion, recovery latency, and HOTA in addition to IDF1.
 5. Run ByteTrack, BoT-SORT, and ObjectHunter from the same saved detections on the real benchmark.
-6. Improve the rendered simulation domain only if simulation-to-real transfer becomes a project goal.
-7. Add a separate 6-D pose branch only if pose estimation is required; keep it separate from the current identity-tracking claims.
+6. Add a separate 6-D pose branch only if pose estimation is required; keep it separate from the current identity-tracking claims.
 
 ## Reproduce
 

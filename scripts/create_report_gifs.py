@@ -22,14 +22,6 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
-def _sample_indices(total: int, count: int) -> list[int]:
-    if total <= 0:
-        return []
-    if total <= count:
-        return list(range(total))
-    return np.linspace(0, total - 1, count).astype(int).tolist()
-
-
 def _read_rgb(path: Path, width: int, height: int | None = None) -> Image.Image:
     frame = cv2.imread(str(path))
     if frame is None:
@@ -83,30 +75,6 @@ def make_sequence_overview(data_root: Path, output: Path, sequence_names: list[s
     _save_gif(frames, output, 140)
 
 
-def make_video_preview(source: Path, output: Path, count: int, width: int) -> None:
-    capture = cv2.VideoCapture(str(source))
-    total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-    if total <= 0:
-        raise RuntimeError(f"Could not inspect {source}")
-    frames = []
-    label_font = _font(18)
-    for index in _sample_indices(total, count):
-        capture.set(cv2.CAP_PROP_POS_FRAMES, index)
-        ok, frame = capture.read()
-        if not ok:
-            continue
-        image = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-        height = round(image.height * width / image.width)
-        image = image.resize((width, height), Image.Resampling.LANCZOS)
-        draw = ImageDraw.Draw(image)
-        draw.rectangle((0, 0, width, 30), fill=(17, 24, 39))
-        draw.text((8, 7), f"frame {index + 1}/{total}", fill=(245, 245, 245), font=label_font)
-        frames.append(image)
-    capture.release()
-    if frames:
-        _save_gif(frames, output, 120)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -124,8 +92,6 @@ def main() -> None:
         ],
         20,
     )
-    make_video_preview(root / "outputs" / "mujoco_dashboard.mp4", media / "mujoco_dashboard.gif", 48, 640)
-    make_video_preview(root / "outputs" / "neural_simulation_overlay.mp4", media / "neural_simulation_overlay.gif", 48, 640)
     print("Created report GIF previews under docs/media")
 
 

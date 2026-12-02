@@ -25,7 +25,7 @@ The strongest short-case result is **IDF1 0.927 with zero identity switches** on
 
 Try the [remote ObjectHunter dashboard](https://desktop-2i1gapt.tail675fbc.ts.net/?v=stage1-report), or read the full [Stage 1 benchmark report](docs/benchmark_report.md) for protocol details, baseline comparisons, demos, limitations, and next steps.
 
-Demo videos: [real YCBMultiTrack app replay](docs/media/ycb_real_live_replay_demo.mp4) · [MuJoCo tracking dashboard](docs/media/mujoco_dashboard.mp4) · [neural simulation overlay](docs/media/neural_simulation_overlay.mp4)
+Demo video: [real YCBMultiTrack app replay](docs/media/ycb_real_live_replay_demo.mp4)
 
 ## Architecture
 
@@ -152,7 +152,7 @@ Enter `cup`, `bottle`, `book`, or `keys`; the default `cup` target starts automa
 
 The interactive lab uses MuJoCo's rendered scene and simulator geometry as the detection source so the spatial-memory and UI behavior can be tested deterministically without a webcam. The 3-D panel is a real perspective render of the simulated world; the reported target coordinate is still the tabletop `(x, y)` state used by the tracker, not monocular depth reconstructed from the RGB image. The prerecorded replay command above additionally exercises ObjectHunter's video-input path. Neural YOLO/DINO inference remains available through `scripts/run_demo.py` for real camera or video validation.
 
-The run generates `assets/mujoco_scene.mp4`, `assets/mujoco_ground_truth.jsonl`, `assets/mujoco_tabletop.xml`, and `outputs/mujoco_dashboard.mp4`. The validated run processed 480 virtual-camera frames at 30 FPS, preserved persistent ID 1, and recorded one successful re-identification after occlusion. This mode validates spatial memory and tracking; it does not measure YOLO/DINO detection accuracy. To experiment with the neural detector on the rendered video, use `scripts/run_gpu.ps1 --source assets/mujoco_scene.mp4 --device cuda`, but treat that as a separate detector experiment.
+The run generates local MuJoCo scene assets for development and controlled tracker testing. These simulation outputs are intentionally excluded from the public benchmark report; the reported results use YCB-V/BOP and YCBMultiTrack data.
 
 ## iPad remote development and testing
 
@@ -315,47 +315,6 @@ refreshes. The dashboard also reports live processing FPS, frame latency,
 detector/tracker frame F1 and recall, cumulative F1, IDF1, and ID switches.
 When `YCBMultiTrack-Real` is extracted under `data/`, it is discovered by the
 same catalog automatically.
-
-### Neural perception on MuJoCo ground truth
-
-The rendered virtual-camera sequence can also be used as a detector domain-gap
-benchmark. This runs the actual YOLO detector on the video, optionally runs
-DINOv2 through the normal perception pipeline, and compares detections with
-the simulator's timestamped classes, boxes, contact points, and world
-positions:
-
-```powershell
-python scripts/evaluate_neural_simulation.py `
-  --video assets/mujoco_scene.mp4 `
-  --ground-truth assets/mujoco_ground_truth.jsonl `
-  --device cpu
-```
-
-The command writes JSON and CSV results plus an optional red-ground-truth /
-green-neural-detection overlay video under `outputs/`. It also reports an
-oracle tracker baseline using the same tracker with simulator observations;
-this separates tracker performance from neural detector performance.
-
-Measured locally on the 480-frame rendered sequence at the configured YOLO
-confidence of 0.35:
-
-| Measurement | Result |
-| --- | ---: |
-| Simulator ground-truth instances | 1,839 |
-| Correct neural matches at IoU >= 0.30 | 0 |
-| Neural precision / recall | 0.0% / 0.0% |
-| Neural pipeline throughput, CPU | 32.5 FPS |
-| Oracle tracker position RMSE | 0.00173 m |
-| Oracle tracker ID switches | 0 |
-| Oracle re-identification events | 1 |
-
-This result is useful: it shows that the current stylized MuJoCo render is
-not a valid proxy for pretrained COCO detection accuracy. The tracker and
-memory logic work when supplied with correct observations, but the rendered
-assets create a domain gap for YOLO11n-seg. A future detector benchmark should
-use real webcam frames, more photorealistic assets, or a detector adapted to
-the simulation domain. These numbers must not be presented as real-camera
-accuracy.
 
 The webcam, YOLO weights, and DINOv2 weights are not bundled. A stationary camera and planar workspace are assumptions. Camera exposure changes, severe occlusion, identical objects, lens distortion, and crowded scenes need further validation.
 
