@@ -59,7 +59,14 @@ def read_binary_mask(path: Path) -> np.ndarray | None:
 
 def _label_array(sequence: Path, folder: str, object_name: str, count: int) -> np.ndarray:
     filename = "is_mask_visible.npy" if folder == "is_mask_visible" else "is_obj_in_image.npy"
-    path = sequence / folder / object_name / filename
+    folder_candidates = [folder]
+    if folder == "is_obj_in_image":
+        folder_candidates.insert(0, "is_obj_in_image_labels")
+    path = next(
+        (sequence / candidate / object_name / filename for candidate in folder_candidates
+         if (sequence / candidate / object_name / filename).exists()),
+        sequence / folder / object_name / filename,
+    )
     if path.exists():
         return np.asarray(np.load(path), dtype=bool)
     return np.ones(count, dtype=bool)
@@ -133,6 +140,20 @@ def main() -> None:
     parser.add_argument("--iou-threshold", type=float, default=0.5)
     parser.add_argument("--dormant-timeout", type=float, default=1.0)
     parser.add_argument("--max-frames", type=int, default=0)
+    parser.add_argument(
+        "--target-class",
+        help="Only track this detector class (recommended for a fine-tuned YCB model)",
+    )
+    parser.add_argument(
+        "--observed-only",
+        action="store_true",
+        help="Score tracks observed by a detector on the current frame, excluding stale predictions",
+    )
+    parser.add_argument(
+        "--single-target",
+        action="store_true",
+        help="Keep only the highest-confidence detection for the selected class per frame",
+    )
     parser.add_argument("--output", default="outputs/benchmarks/ycbmultitrack_metrics.json")
     args = parser.parse_args()
 
@@ -148,19 +169,33 @@ def main() -> None:
             embedder = build_dino_embedder(args.embedder_model, args.device, disabled=False)
         except (ImportError, RuntimeError) as exc:
             print(f"Warning: DINOv2 unavailable; continuing without appearance embeddings: {exc}")
-    if args.tracker == "objecthunter":
-        runner = ObjectHunterRunner(
-            embedder=embedder,
-            tracker_kwargs={"confirm_hits": 1, "dormant_timeout_s": args.dormant_timeout},
-        )
-    else:
-        runner = BoxMOTRunner(args.tracker)
-
     tracking_frames = []
     detection_frames = []
     processed = 0
     sequence_counts = {}
     for sequence in sequences:
+        # Sequence identities are local to each recording. Never carry a
+        # tracker or gallery from one benchmark sequence into another.
+        if args.tracker == "objecthunter":
+            runner = ObjectHunterRunner(
+                embedder=embedder,
+                target_class=args.target_class,
+                observed_only=args.observed_only,
+                single_target=args.single_target,
+                # This adapter intentionally tracks image-space pixels rather
+                # than tabletop metres, so use pixel-scale filter noise/gating.
+                tracker_kwargs={
+                    "confirm_hits": 1,
+                    "new_track_confirm_hits": 3,
+                    "dormant_timeout_s": args.dormant_timeout,
+                    "single_target": args.single_target,
+                    "process_noise": 500.0,
+                    "measurement_noise": 16.0,
+                    "mahalanobis_gate": 1000.0,
+                },
+            )
+        else:
+            runner = BoxMOTRunner(args.tracker)
         local_count = 0
         for frame_index, image_path, truth in sequence_frames(sequence):
             if args.max_frames and processed >= args.max_frames:

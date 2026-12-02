@@ -18,3 +18,18 @@ def test_ambiguous_identity_creates_new_object():
  tr=MultiObjectTracker(confirm_hits=1, dormant_timeout_s=.5, reid_threshold=.7, ambiguity_margin=.2)
  tr.update([det(0,0,(1,0)), det(0,20,(1,0))],0); tr.update([],2); tr.update([det(3,2,(1,0))],3)
  assert len(tr.memory.objects)==3
+
+def test_identity_library_rescues_a_rejected_active_match():
+ tr=MultiObjectTracker(confirm_hits=1, identity_warmup_frames=0, identity_match_threshold=.7, appearance_threshold=1.01)
+ original=tr.update([det(0,0,(1,0))],0)[0]
+ rescued=tr.update([det(1,1,(1,0))],1)[0]
+ assert original.object_id==rescued.object_id
+ assert len(tr.memory.objects)==1
+
+def test_identity_library_clears_on_reset():
+ tr=MultiObjectTracker(confirm_hits=1, identity_warmup_frames=0)
+ tr.update([det(0,0)],0)
+ assert tr.identity_library
+ tr.reset()
+ assert not tr.identity_library
+ assert not tr.memory.objects

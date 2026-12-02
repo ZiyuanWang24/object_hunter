@@ -35,6 +35,7 @@ except ImportError as exc:
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from objecthunter.geometry import HomographyCalibrator
+from objecthunter.association import bbox_iou, gallery_similarity
 from objecthunter.types import Lifecycle
 
 
@@ -69,12 +70,34 @@ INDEX_HTML = """<!doctype html>
     .metrics { color: #d1d5db; font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; line-height: 1.6; }
     .map { width: 100%; display: block; border-radius: 8px; margin-top: 12px; }
     .hint { color: #9ca3af; font-size: 12px; line-height: 1.4; margin: 10px 0 0; }
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .mode-tabs button { background: #374151; }
+    .mode-tabs button.active { background: #2563eb; }
+    .benchmark-panel { margin-top: 14px; }
+    .benchmark-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+    .benchmark-controls label { display: flex; flex-direction: column; gap: 5px; color: #d1d5db; font-size: 12px; }
+    .benchmark-controls select { min-width: 190px; }
+    .benchmark-controls input[type=checkbox] { width: 18px; height: 18px; accent-color: #2563eb; }
+    .benchmark-controls .check { flex-direction: row; align-items: center; padding-bottom: 10px; }
+    .benchmark-controls button { background: #2563eb; }
+    .benchmark-controls button.secondary { background: #374151; }
+    .benchmark-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; margin-top: 14px; }
+    .benchmark-frame { width: 100%; display: block; background: #030712; border-radius: 8px; min-height: 260px; object-fit: contain; }
+    .benchmark-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi { background: #111827; border-radius: 8px; padding: 10px; }
+    .kpi .value { display: block; margin-top: 4px; color: #4ade80; font: 700 20px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .kpi .label { color: #9ca3af; font-size: 11px; text-transform: uppercase; }
+    .benchmark-status { color: #fbbf24; min-height: 20px; margin: 10px 0 0; }
+    .progress { width: 100%; accent-color: #2563eb; }
     @media (max-width: 760px) { main { padding: 10px; } header { display: block; } .subtitle { display: block; margin-top: 3px; } #status { width: 100%; margin-left: 0; } .grid { grid-template-columns: 1fr; } .video { min-height: 180px; } }
+    @media (max-width: 760px) { .benchmark-grid { grid-template-columns: 1fr; } .benchmark-controls select { min-width: 145px; } }
   </style>
 </head>
 <body>
   <main>
     <header><h1>ObjectHunter</h1><span class="subtitle">single-object spatial memory</span></header>
+    <nav class="mode-tabs"><button id="live-tab" class="active" onclick="showPanel('live')">Live camera</button><button id="benchmark-tab" onclick="showPanel('benchmark')">Benchmark replay</button></nav>
+    <section id="live-panel">
     <section class="controls">
       <label for="target">Item to find</label>
       <input id="target" value="cup" autocomplete="off" autocapitalize="none">
@@ -101,6 +124,46 @@ INDEX_HTML = """<!doctype html>
         <img id="map" class="map" src="/map.jpg" alt="Top-down target map">
         <p class="hint">Green = observed · Yellow = predicted · Gray = last known. The camera and models remain on the Windows PC.</p>
       </aside>
+    </section>
+    </section>
+    <section id="benchmark-panel" class="benchmark-panel" hidden>
+      <section class="card">
+        <h2>IMPORT &amp; REPLAY DATASET</h2>
+        <div class="benchmark-controls">
+          <label>Dataset<select id="benchmark-dataset"></select></label>
+          <label>Sequence<select id="benchmark-sequence"></select></label>
+          <label>Tracker<select id="benchmark-tracker"><option value="objecthunter">ObjectHunter</option><option value="bytetrack">ByteTrack</option><option value="botsort">BoT-SORT</option></select></label>
+          <label class="check"><input id="benchmark-oracle" type="checkbox"> Use ground-truth detections</label>
+          <button onclick="loadBenchmark()">Load replay</button>
+          <button class="secondary" onclick="benchmarkControl('restart')">Reset replay</button>
+          <button class="secondary" onclick="benchmarkControl('play')">Play</button>
+          <button class="secondary" onclick="benchmarkControl('pause')">Pause</button>
+          <button class="secondary" onclick="benchmarkControl('step')">Step</button>
+        </div>
+        <div id="benchmark-status" class="benchmark-status">Choose a local dataset and load a sequence.</div>
+      </section>
+      <section class="benchmark-grid">
+        <div class="card"><h2>TRACKING REPLAY</h2><img id="benchmark-frame" class="benchmark-frame" src="/benchmark.mjpg" alt="Benchmark tracking replay"></div>
+        <aside class="card">
+          <h2>FRAME RESULTS</h2>
+          <div class="benchmark-kpis">
+            <div class="kpi"><span class="label">Frame</span><span id="benchmark-frame-number" class="value">—</span></div>
+            <div class="kpi"><span class="label">Tracks</span><span id="benchmark-tracks" class="value">—</span></div>
+            <div class="kpi"><span class="label">Detections</span><span id="benchmark-detections" class="value">—</span></div>
+            <div class="kpi"><span class="label">Visible GT</span><span id="benchmark-gt" class="value">—</span></div>
+            <div class="kpi"><span class="label">Matched / false</span><span id="benchmark-matched-false" class="value">—</span></div>
+            <div class="kpi"><span class="label">Missed GT</span><span id="benchmark-missed" class="value">—</span></div>
+            <div class="kpi"><span class="label">Frame F1</span><span id="benchmark-f1" class="value">—</span></div>
+            <div class="kpi"><span class="label">Frame recall</span><span id="benchmark-recall" class="value">—</span></div>
+            <div class="kpi"><span class="label">Processing FPS</span><span id="benchmark-fps" class="value">—</span></div>
+            <div class="kpi"><span class="label">Latency</span><span id="benchmark-latency" class="value">—</span></div>
+            <div class="kpi"><span class="label">Cumulative F1</span><span id="benchmark-cumulative-f1" class="value">—</span></div>
+            <div class="kpi"><span class="label">IDF1 / switches</span><span id="benchmark-idf1" class="value">—</span></div>
+            <div class="kpi"><span class="label">IDTP / FP / FN</span><span id="benchmark-id-counts" class="value">—</span></div>
+          </div>
+          <p class="hint">Magenta = ground truth · orange = detector output · green = tracked ID · cyan = occluded prediction.</p>
+        </aside>
+      </section>
     </section>
   </main>
   <script>
@@ -177,6 +240,74 @@ INDEX_HTML = """<!doctype html>
       await post('/api/start', {target_class: document.getElementById('target').value, camera_mode: document.getElementById('camera-mode').value});
     }
     function setStatus(value) { document.getElementById('status').textContent = value; }
+    function showPanel(panel) {
+      const live = panel === 'live';
+      document.getElementById('live-panel').hidden = !live;
+      document.getElementById('benchmark-panel').hidden = live;
+      document.getElementById('live-tab').classList.toggle('active', live);
+      document.getElementById('benchmark-tab').classList.toggle('active', !live);
+      if (!live) loadBenchmarkCatalog();
+    }
+    let benchmarkCatalog = [];
+    async function loadBenchmarkCatalog() {
+      try {
+        const response = await fetch('/api/benchmark/catalog', {cache: 'no-store'});
+        const result = await response.json();
+        benchmarkCatalog = result.datasets || [];
+        const dataset = document.getElementById('benchmark-dataset');
+        const selected = dataset.value;
+        dataset.innerHTML = benchmarkCatalog.map(item => '<option value="' + item.id + '">' + item.label + '</option>').join('');
+        if (selected) dataset.value = selected;
+        updateBenchmarkSequences();
+      } catch (error) { document.getElementById('benchmark-status').textContent = 'Could not read local benchmark datasets'; }
+    }
+    function updateBenchmarkSequences() {
+      const dataset = benchmarkCatalog.find(item => item.id === document.getElementById('benchmark-dataset').value) || benchmarkCatalog[0];
+      const sequence = document.getElementById('benchmark-sequence');
+      if (!dataset) { sequence.innerHTML = ''; return; }
+      sequence.innerHTML = dataset.sequences.map(item => '<option value="' + item.id + '">' + item.label + ' (' + item.frames + ' frames)</option>').join('');
+    }
+    document.getElementById('benchmark-dataset').addEventListener('change', updateBenchmarkSequences);
+    async function loadBenchmark() {
+      const response = await fetch('/api/benchmark/load', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+        dataset: document.getElementById('benchmark-dataset').value,
+        sequence: document.getElementById('benchmark-sequence').value,
+        tracker: document.getElementById('benchmark-tracker').value,
+        oracle: document.getElementById('benchmark-oracle').checked
+      })});
+      const result = await response.json();
+      document.getElementById('benchmark-status').textContent = result.status || result.error || 'Loading replay';
+    }
+    async function benchmarkControl(action) {
+      const response = await fetch('/api/benchmark/control', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})});
+      const result = await response.json();
+      if (result.error) document.getElementById('benchmark-status').textContent = result.error;
+      if (action === 'restart' || action === 'play') {
+        // Reconnect the MJPEG stream so the browser cannot keep displaying a
+        // stale frame from the previous replay run.
+        document.getElementById('benchmark-frame').src = '/benchmark.mjpg?run=' + Date.now();
+      }
+    }
+    async function refreshBenchmark() {
+      try {
+        const response = await fetch('/api/benchmark/state', {cache: 'no-store'});
+        const state = await response.json();
+        document.getElementById('benchmark-status').textContent = state.status || '—';
+        document.getElementById('benchmark-frame-number').textContent = state.total_frames ? (state.frame_index + 1) + '/' + state.total_frames : '—';
+        document.getElementById('benchmark-tracks').textContent = state.tracks ?? '—';
+        document.getElementById('benchmark-detections').textContent = state.detections ?? '—';
+        document.getElementById('benchmark-gt').textContent = state.visible_ground_truth ?? '—';
+        document.getElementById('benchmark-matched-false').textContent = state.metrics ? state.metrics.matched + ' / ' + state.metrics.false_detections : '—';
+        document.getElementById('benchmark-missed').textContent = state.metrics ? state.metrics.missed_ground_truth : '—';
+        document.getElementById('benchmark-f1').textContent = state.metrics ? (state.metrics.f1 * 100).toFixed(1) + '%' : '—';
+        document.getElementById('benchmark-recall').textContent = state.metrics ? (state.metrics.recall * 100).toFixed(1) + '%' : '—';
+        document.getElementById('benchmark-fps').textContent = state.metrics ? state.metrics.processing_fps.toFixed(1) : '—';
+        document.getElementById('benchmark-latency').textContent = state.metrics ? state.metrics.frame_latency_ms.toFixed(0) + ' ms' : '—';
+        document.getElementById('benchmark-cumulative-f1').textContent = state.metrics ? (state.metrics.cumulative_f1 * 100).toFixed(1) + '%' : '—';
+        document.getElementById('benchmark-idf1').textContent = state.metrics && state.metrics.idf1 != null ? (state.metrics.idf1 * 100).toFixed(1) + '% / ' + state.metrics.id_switches : '—';
+        document.getElementById('benchmark-id-counts').textContent = state.metrics ? state.metrics.idtp + ' / ' + state.metrics.idfp + ' / ' + state.metrics.idfn : '—';
+      } catch (error) { /* The live dashboard can still operate if replay is unavailable. */ }
+    }
     async function refresh() {
       try {
         const response = await fetch('/api/state', {cache: 'no-store'});
@@ -191,7 +322,9 @@ INDEX_HTML = """<!doctype html>
     }
     document.getElementById('target').addEventListener('keydown', event => { if (event.key === 'Enter') startTracking(); });
     setInterval(refresh, 500);
+    setInterval(refreshBenchmark, 250);
     fetch('/api/auth').then(response => response.json()).then(result => { if (result.required) document.getElementById('auth').hidden = false; });
+    loadBenchmarkCatalog();
     refresh();
   </script>
 </body>
@@ -239,6 +372,10 @@ class WebState:
         self.worker: threading.Thread | None = None
         self.stop_event = threading.Event()
         self.reset_event = threading.Event()
+        self.benchmark = None
+        if cv2 is not None:
+            from objecthunter.benchmark_replay import BenchmarkReplay
+            self.benchmark = BenchmarkReplay(self.project_root, args.benchmark_model, args.device, self._project_path(self.cfg["embedder"]["model"]))
 
     def set_remote_frame(self, frame):
         with self.lock:
@@ -356,15 +493,15 @@ class WebState:
                 source_exhausted = not cap.running
                 timestamp, frame = item
                 if self.reset_event.is_set():
-                    tracker.memory.reset()
-                    tracker.filters.clear()
+                    tracker.reset()
                     target_id = None
                     self.reset_event.clear()
 
                 def filter_items(items):
                     target = tracker.memory.objects.get(target_id) if target_id is not None else None
                     wanted = target.class_name if target is not None else target_class
-                    return [d for d in items if d.class_name.lower() == wanted.lower()][:1]
+                    candidates = [d for d in items if d.class_name.lower() == wanted.lower()]
+                    return self._select_target_detection(tracker, candidates, target_id, timestamp)
 
                 detections, objects = pipe.process(frame, timestamp, filter_items)
                 if target_id is None:
@@ -406,6 +543,53 @@ class WebState:
     def _project_path(self, value):
         path = Path(value)
         return str(path if path.is_absolute() else self.project_root / path)
+
+    @staticmethod
+    def _select_target_detection(tracker, candidates, target_id, timestamp):
+        """Choose the requested object using its identity library, not confidence alone."""
+        if not candidates:
+            return []
+        if target_id is None:
+            # During bootstrap there is no identity prototype yet. The tracker
+            # still requires temporal confirmation before registering an ID.
+            return [max(candidates, key=lambda item: item.confidence)]
+        target = tracker.memory.objects.get(target_id)
+        library = tracker.identity_library.get(target_id)
+        if target is None or library is None:
+            return [max(candidates, key=lambda item: item.confidence)]
+
+        prototype_gallery = [library["prototype"], *library["gallery"]]
+        target_filter = tracker.filters.get(target_id)
+        if target_filter is not None:
+            dt = 0.0 if tracker.last_timestamp is None else max(0.0, timestamp - tracker.last_timestamp)
+            predicted = target_filter.x[:2] + target_filter.x[2:] * dt
+        else:
+            predicted = target.position[:2]
+        if target.last_detection is not None:
+            x1, y1, x2, y2 = target.last_detection.bbox
+            scale = max(20.0, float(np.hypot(x2 - x1, y2 - y1)))
+        else:
+            scale = 50.0
+
+        scored = []
+        threshold = tracker.cfg["identity_match_threshold"]
+        for detection in candidates:
+            appearance = gallery_similarity(detection.embedding, prototype_gallery)
+            if appearance is None or appearance < threshold:
+                continue
+            distance = float(np.linalg.norm(detection.center - predicted))
+            motion = float(np.exp(-distance / (1.5 * scale)))
+            overlap = bbox_iou(target.last_detection.bbox, detection.bbox) if target.last_detection is not None else 0.0
+            score = .65 * appearance + .20 * motion + .10 * overlap + .05 * detection.confidence
+            scored.append((score, appearance, detection))
+        if not scored:
+            # No same-identity observation: let the tracker predict/occlude
+            # instead of switching the requested target to another object.
+            return []
+        scored.sort(key=lambda item: item[0], reverse=True)
+        if len(scored) > 1 and scored[0][0] - scored[1][0] < tracker.cfg["identity_match_margin"]:
+            return []
+        return [scored[0][2]]
 
     def _annotate(self, frame, detections):
         view = frame.copy()
@@ -512,6 +696,8 @@ class Handler(BaseHTTPRequestHandler):
             data = INDEX_HTML.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -523,6 +709,18 @@ class Handler(BaseHTTPRequestHandler):
             state = self.state.get_state()
             state["auth_required"] = bool(self.state.access_token)
             self._json(state)
+            return
+        if path == "/api/benchmark/catalog":
+            if self.state.benchmark is None:
+                self._json({"datasets": [], "error": "Benchmark replay requires OpenCV"})
+                return
+            self._json({"datasets": self.state.benchmark.catalog()})
+            return
+        if path == "/api/benchmark/state":
+            if self.state.benchmark is None:
+                self._json({"status": "Benchmark replay unavailable"})
+                return
+            self._json(self.state.benchmark.get_state())
             return
         if path == "/healthz":
             state = self.state.get_state()
@@ -541,6 +739,39 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(image)))
             self.end_headers()
             self.wfile.write(image)
+            return
+        if path == "/benchmark.jpg":
+            image = self.state.benchmark.get_image() if self.state.benchmark is not None else None
+            if image is None:
+                self.send_error(HTTPStatus.NOT_FOUND, "Benchmark replay has not been loaded")
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(image)))
+            self.end_headers()
+            self.wfile.write(image)
+            return
+        if path == "/benchmark.mjpg":
+            if self.state.benchmark is None:
+                self.send_error(HTTPStatus.NOT_FOUND, "Benchmark replay is unavailable")
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            last_sequence = 0
+            while True:
+                item = self.state.benchmark.get_stream_image(last_sequence)
+                if item is None:
+                    time.sleep(.02)
+                    continue
+                last_sequence, image = item
+                try:
+                    self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(image)).encode() + b"\r\n\r\n" + image + b"\r\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    return
             return
         if path == "/stream.mjpg":
             self.send_response(HTTPStatus.OK)
@@ -605,6 +836,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.state.reset()
                 self._json(self.state.get_state())
                 return
+            if path == "/api/benchmark/load":
+                if self.state.benchmark is None:
+                    raise RuntimeError("Benchmark replay requires OpenCV")
+                payload = self._read_json()
+                self.state.benchmark.load(
+                    str(payload.get("dataset", "")),
+                    str(payload.get("sequence", "")),
+                    str(payload.get("tracker", "objecthunter")),
+                    bool(payload.get("oracle", False)),
+                )
+                self._json(self.state.benchmark.get_state())
+                return
+            if path == "/api/benchmark/control":
+                if self.state.benchmark is None:
+                    raise RuntimeError("Benchmark replay requires OpenCV")
+                payload = self._read_json()
+                self.state.benchmark.control(str(payload.get("action", "")))
+                self._json(self.state.benchmark.get_state())
+                return
         except Exception as exc:
             self._json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return
@@ -621,6 +871,7 @@ def main():
     parser.add_argument("--host", default="0.0.0.0", help="Bind address; use 127.0.0.1 for local-only access")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--access-token", help="Require this token for dashboard APIs; prefer OBJECTHUNTER_ACCESS_TOKEN")
+    parser.add_argument("--benchmark-model", default="yolo11n-seg.pt", help="Detector used by the browser benchmark replay")
     args = parser.parse_args()
 
     state = WebState(args)

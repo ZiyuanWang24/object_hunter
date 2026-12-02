@@ -1,6 +1,8 @@
 import numpy as np
+import threading
 
 from objecthunter.benchmarking import detection_metrics, mask_iou, tracking_metrics
+from objecthunter.benchmark_replay import BenchmarkReplay
 
 
 def box(x, track_id=None):
@@ -40,3 +42,63 @@ def test_tracking_metrics_counts_recovery_and_id_switch():
         ([box(0, "b")], [{**box(0), "track_id": "obj", "visible": True}]),
     ]
     assert tracking_metrics(switched)["id_switches"] == 1
+
+
+def test_play_restarts_completed_replay(monkeypatch, tmp_path):
+    replay = BenchmarkReplay(tmp_path)
+    with replay.lock:
+        replay.state.update({
+            "status": "Replay complete",
+            "dataset": "YCBMultiTrack-Real",
+            "sequence": "005_tomato_soup_can",
+            "tracker": "objecthunter",
+            "oracle": False,
+        })
+
+    calls = []
+
+    def fake_load(dataset, sequence, tracker, oracle):
+        calls.append((dataset, sequence, tracker, oracle))
+        replay.play_event = threading.Event()
+
+    monkeypatch.setattr(replay, "load", fake_load)
+    replay.control("play")
+
+    assert calls == [("YCBMultiTrack-Real", "005_tomato_soup_can", "objecthunter", False)]
+    assert replay.play_event.is_set()
+    assert replay.get_state()["playing"] is True
+
+
+def test_restart_control_resets_replay_without_playing(monkeypatch, tmp_path):
+    replay = BenchmarkReplay(tmp_path)
+    with replay.lock:
+        replay.state.update({
+            "status": "Paused",
+            "dataset": "YCBMultiTrack-Real",
+            "sequence": "005_tomato_soup_can",
+            "tracker": "objecthunter",
+            "oracle": False,
+        })
+
+    calls = []
+
+    def fake_load(dataset, sequence, tracker, oracle):
+        calls.append((dataset, sequence, tracker, oracle))
+        replay.play_event = threading.Event()
+
+    monkeypatch.setattr(replay, "load", fake_load)
+    replay.control("restart")
+
+    assert calls == [("YCBMultiTrack-Real", "005_tomato_soup_can", "objecthunter", False)]
+    assert not replay.play_event.is_set()
+    assert replay.step_event.is_set()
+    assert replay.get_state()["playing"] is False
+    assert replay.get_state()["status"] == "Ready — press Play or Step"
+
+
+def test_reset_keeps_mjpeg_sequence_monotonic(tmp_path):
+    replay = BenchmarkReplay(tmp_path)
+    replay.frame_sequence = 17
+    replay._reset_runtime()
+
+    assert replay.frame_sequence == 17

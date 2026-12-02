@@ -37,7 +37,7 @@ def detection_dict(detection: Detection, *, track_id: str | int | None = None) -
     return value
 
 
-def track_dict(track, *, track_id: str | int | None = None) -> dict:
+def track_dict(track, *, track_id: str | int | None = None, timestamp: float | None = None) -> dict:
     """Convert an ObjectHunter record into a predicted image-space box."""
     if track.last_detection is None:
         width = height = 10.0
@@ -45,20 +45,26 @@ def track_dict(track, *, track_id: str | int | None = None) -> dict:
         x1, y1, x2, y2 = track.last_detection.bbox
         width, height = max(1.0, x2 - x1), max(1.0, y2 - y1)
     cx, cy = map(float, track.position[:2])
-    return {
+    value = {
         "bbox": (cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2),
         "center": (cx, cy),
         "confidence": float(track.detection_confidence),
-        "class_name": "object",
+        "class_name": track.class_name,
         "track_id": str(track_id if track_id is not None else track.object_id),
         "lifecycle": track.lifecycle.value,
     }
+    if timestamp is not None:
+        value["observed"] = track.last_observed_at == timestamp
+    return value
 
 
 class ObjectHunterRunner:
-    def __init__(self, detector=None, embedder=None, tracker_kwargs=None):
+    def __init__(self, detector=None, embedder=None, tracker_kwargs=None, target_class=None, observed_only=False, single_target=False):
         self.detector = detector
         self.embedder = embedder
+        self.target_class = target_class.lower() if target_class else None
+        self.observed_only = observed_only
+        self.single_target = single_target
         self.frame_index = 0
         self.tracker = MultiObjectTracker(**(tracker_kwargs or {}))
 
@@ -69,12 +75,23 @@ class ObjectHunterRunner:
             else:
                 detections = self.detector.detect(frame, timestamp)
         detections = list(detections)
+        if self.target_class:
+            detections = [
+                detection for detection in detections
+                if detection.class_name.lower() == self.target_class
+            ]
+        if self.single_target and detections:
+            detections = [max(detections, key=lambda detection: detection.confidence)]
         for detection in detections:
-            detection.class_name = "object"
+            # Preserve the detector's semantic class so the identity library
+            # can compare only same-class candidates. Oracle detections already
+            # use the neutral "object" class.
+            if not detection.class_name:
+                detection.class_name = "object"
             if detection.world_position is None:
                 detection.world_position = detection.center.copy()
         if self.embedder is not None and (
-            self.frame_index % 8 == 0 or any(d.embedding is None for d in detections)
+            self.frame_index % 3 == 0 or any(d.embedding is None for d in detections)
         ):
             crops = []
             for detection in detections:
@@ -87,11 +104,13 @@ class ObjectHunterRunner:
                 detection.embedding = embedding
         objects = self.tracker.update(detections, timestamp)
         self.frame_index += 1
-        predictions = [
-            track_dict(track)
-            for track in objects
-            if track.lifecycle in (Lifecycle.TENTATIVE, Lifecycle.TRACKED, Lifecycle.OCCLUDED)
-        ]
+        predictions = []
+        for track in objects:
+            if track.lifecycle not in (Lifecycle.TENTATIVE, Lifecycle.TRACKED, Lifecycle.OCCLUDED):
+                continue
+            if self.observed_only and track.last_observed_at != timestamp:
+                continue
+            predictions.append(track_dict(track, timestamp=timestamp))
         return [detection_dict(detection) for detection in detections], predictions
 
 
@@ -99,6 +118,8 @@ class BoxMOTRunner:
     def __init__(self, tracker_name: str):
         try:
             from boxmot import BotSort, ByteTrack
+            from boxmot.trackers.botsort.config import BotSortConfig
+            from boxmot.trackers.bytetrack.config import ByteTrackConfig
         except ImportError as exc:
             raise RuntimeError(
                 "BoxMOT is required for this baseline. Install it with: pip install boxmot"
@@ -106,7 +127,19 @@ class BoxMOTRunner:
         names = {"bytetrack": ByteTrack, "botsort": BotSort}
         if tracker_name not in names:
             raise ValueError(f"Unsupported BoxMOT tracker: {tracker_name}")
-        self.tracker = names[tracker_name]()
+        if tracker_name == "bytetrack":
+            config = ByteTrackConfig(track_thresh=0.10, min_hits=1, max_lost_frames=30)
+            self.tracker = ByteTrack(config=config)
+        else:
+            config = BotSortConfig(
+                track_high_thresh=0.10,
+                track_low_thresh=0.05,
+                new_track_thresh=0.10,
+                min_hits=1,
+                use_embeddings=False,
+                use_cmc=False,
+            )
+            self.tracker = BotSort(config=config)
 
     def update(self, frame, timestamp, detections=None):
         del timestamp

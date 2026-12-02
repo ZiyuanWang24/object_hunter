@@ -2,6 +2,26 @@
 
 ObjectHunter is a one-day MVP for **uncertainty-aware object-centric spatial memory** from a single RGB webcam. It detects COCO objects, extracts appearance features, projects tabletop contact points into metric coordinates, associates observations with a custom Hungarian matcher, and maintains persistent object identities through occlusion and re-identification.
 
+## Stage 1 milestone: real benchmark + iPad demo
+
+Stage 1 is complete. The project now includes a fine-tuned YCB detector, temporal confidence filtering, DINOv2 appearance matching, a five-frame identity library, occlusion/re-identification memory, and a browser replay dashboard that can be used from an iPad.
+
+The strongest current real-data result is **IDF1 0.927 with zero identity switches** on a 300-frame, three-object YCBMultiTrack sequence. On the longer 1,420-frame single-target tomato-can sequence, the identity-library configuration reaches detection F1 **0.746** and IDF1 **0.241**; the remaining gap is primarily missed detections, which appearance matching cannot recover by itself.
+
+| Result | Detection F1 | IDF1 | ID switches | Recovery |
+| --- | ---: | ---: | ---: | ---: |
+| Pretrained YOLO11n, real single-target baseline | 0.081 | 0.029 | 23 | 0% |
+| Fine-tuned YCB + identity library, real single-target | 0.746 | 0.241 | 8 | 40% |
+| **Fine-tuned YCB + identity library, real multi-object** | **0.998** | **0.927** | **0** | **100%** |
+
+![Benchmark progress](docs/media/tracking_progress.svg)
+
+![Browser benchmark replay](docs/media/benchmark_replay_frame.jpg)
+
+Try the [remote ObjectHunter dashboard](https://desktop-2i1gapt.tail675fbc.ts.net/?v=stage1-report), or read the full [Stage 1 benchmark report](docs/benchmark_report.md) for protocol details, baseline comparisons, demos, limitations, and next steps.
+
+Demo videos: [MuJoCo tracking dashboard](docs/media/mujoco_dashboard.mp4) · [neural simulation overlay](docs/media/neural_simulation_overlay.mp4)
+
 ## Architecture
 
 ```mermaid
@@ -268,6 +288,28 @@ python scripts/evaluate_ycbmultitrack.py --dataset-root data/YCBMultiTrack-Real 
 ```
 
 The YCBMultiTrack `--oracle` flag uses visible ground-truth masks as detector input and is an upper-bound association test, not a headline result. For standard tracker comparisons, install BoxMOT and run the same RGB detections with `--tracker bytetrack` and `--tracker botsort`. All benchmark outputs are JSON files under `outputs/benchmarks/`.
+
+### Browser benchmark replay demo
+
+The browser dashboard can import any downloaded YCBMultiTrack folder under
+`data/` and replay it without a camera. Start the dashboard locally:
+
+```powershell
+python scripts/run_web.py --host 127.0.0.1 --port 8765 --device cpu
+```
+
+Open `http://127.0.0.1:8765/`, choose **Benchmark replay**, select a dataset and
+sequence, then click **Load replay**. **Play** runs the RGB detector and
+tracker, while **Step** advances one frame. The annotated view shows magenta
+ground truth, orange detector output, green track IDs, and cyan occluded
+predictions. Enable **Use ground-truth detections** to demonstrate the tracker
+and occlusion-memory behavior independently of detector misses.
+
+The replay image uses a multipart stream rather than timer-based image
+refreshes. The dashboard also reports live processing FPS, frame latency,
+detector/tracker frame F1 and recall, cumulative F1, IDF1, and ID switches.
+When `YCBMultiTrack-Real` is extracted under `data/`, it is discovered by the
+same catalog automatically.
 
 ### Neural perception on MuJoCo ground truth
 

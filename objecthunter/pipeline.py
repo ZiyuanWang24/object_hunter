@@ -7,7 +7,7 @@ from .types import Detection
 
 
 class PerceptionPipeline:
-    def __init__(self, detector, tracker, geometry=None, embedder=None, embedding_refresh=8):
+    def __init__(self, detector, tracker, geometry=None, embedder=None, embedding_refresh=3):
         self.detector, self.tracker, self.geometry, self.embedder = detector, tracker, geometry, embedder
         self.embedding_refresh, self.frame_index = embedding_refresh, 0
         self.metrics = {"frames":0, "inference_ms":0.0, "latency_ms":0.0, "fps":0.0, "gpu_memory_mb":0.0}

@@ -11,7 +11,12 @@ class DINOv2Embedder:
         except ImportError as e:
             raise RuntimeError("DINOv2 backend requires torch, transformers and Pillow.") from e
         self.torch = torch
-        self.device = "cuda" if device == "auto" and torch.cuda.is_available() else ("cpu" if device == "auto" else device)
+        if device == "auto":
+            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        elif str(device).isdigit():
+            self.device = f"cuda:{device}" if torch.cuda.is_available() else "cpu"
+        else:
+            self.device = device
         try:
             self.processor = AutoImageProcessor.from_pretrained(model_name)
             self.model = AutoModel.from_pretrained(model_name).to(self.device).eval()

@@ -13,6 +13,7 @@ pytest-cache-files*/
 *.safetensors
 models/
 data/
+download_ycbmultitrack.py
 assets/*.mp4
 assets/*.avi
 assets/*.mov
